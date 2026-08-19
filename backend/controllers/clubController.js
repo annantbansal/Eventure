@@ -1,0 +1,346 @@
+import { cloudinary } from "../config/cloudinary.js";
+import clubModel from "../models/clubModel.js";
+import eventModel from "../models/eventModel.js";
+import postModel from "../models/postModel.js";
+import studentModel from "../models/studentModel.js";
+import { generateEventExcel } from "../utils/excelGenerator.js";
+import { generateEventPdf } from "../utils/pdfGenerator.js";
+import { predictEventFullness } from "../utils/prediction.js";
+
+export const getClubDashboard=async(req,res)=>{
+    try {
+        const clubId=req.user.id;
+        const events=await eventModel.find({createdby:clubId}).populate("registered");
+        const totalEvents=events.length;
+        const totalRegistrations=events.reduce((sum,e)=>sum+e.registered.length,0);
+        const upcomingEvents=events.filter((e)=>new Date(e.date)>new Date());
+        const fillRates=events.filter((e)=>e.seats).map((e)=>(e.registered.length/e.seats)*100);
+        const avgFillRates=fillRates.length?(fillRates.reduce((sum,e)=>sum+e,0)/fillRates.length).toFixed(1):0;
+        return res.status(200).json({
+            success:true,
+            totalEvents,
+            totalRegistrations,
+            upcomingEvents,
+            avgFillRates,
+            events
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Something Went wrong While Fetching Data"
+        })
+    }
+};
+export const getEventAnalytics=async(req,res)=>{
+    try {
+        const{id}=req.params;
+        const event=await eventModel.findById(id).populate('registered');
+        if(!event){
+            return res.status(404).json({
+                success:false,
+                message:"Event Not Found"
+            })
+        }
+        const branchSplit={};
+        const yearSplit={};
+        event.registered.forEach(student=>{
+            branchSplit[student.branch]=(branchSplit[student.branch]||0)+1;
+            yearSplit[student.year]=(yearSplit[student.year]||0)+1;
+        });
+        const seatFilledPercent=event.seats?((event.registered.length/event.seats)*100).toFixed(1):null;
+        return res.status(200).json({
+            success:true,
+            eventTitle:event.title,
+            totalParticipants:event.registered.length,
+            seatFilledPercent,
+            branchSplit,
+            yearSplit,
+            students:event.registered,
+            date:event.date,
+            seats:event.seats
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:'Something Went Wrong!'
+        })
+    }
+};
+export const downloadParticpantsPdf=async(req,res)=>{
+    try {
+        const pdfBuffer=await generateEventPdf(req.params.id);
+        res.setHeader("content-Type","application/pdf");
+        res.setHeader("Content-Disposition","attachment; filename=participants.pdf");
+        res.send(pdfBuffer);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Something Went Wrong in PDF generation"
+        })
+    }
+}
+export const downloadParticipantsExcel=async(req,res)=>{
+    try {
+        const excelbuffer=await generateEventExcel(req.params.id);
+        res.setHeader(
+            "Content-Type",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        res.setHeader(
+      "Content-Disposition",
+      "attachment; filename=participants.xlsx"
+    );
+    res.send(excelbuffer);
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Something went wrong in excel generation"
+        })
+    }
+}
+export const predictEventFull=async(req,res)=>{
+    try {
+        const result=await predictEventFullness(req.params.id);
+        return res.status(200).json({
+            success:true,
+            prediction:result
+        })
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Prediction Cannot Be Made!"
+        })
+    }
+};
+export const initialsearch=async(req,res)=>{
+    try {
+        const {name,rollno,branch,year,email,phone,page=1,limit=12}=req.query;
+        const filters={};
+        if(name) filters.name={$regex:name,$options:"i"};
+        if(rollno) filters.rollno={$regex:rollno,$options:"i"};
+        if(branch) filters.branch=branch;
+        if(year) filters.year=year;
+        if(email) filters.email={$regex:email,$options:"i"};
+        if(phone) filters.phone={$regex:phone,$options:"i"};
+        const students=await studentModel.find(filters)
+        .select("name rollno branch year profilePic heroImage")
+        .skip((page-1)*12)
+        .limit(Number(limit))
+        .sort({createdAt:-1});
+        const total=await studentModel.countDocuments(filters);
+        return res.status(200).json({
+            success:true,
+            students,
+            total
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:'Something Went Wrong!'
+        })
+    }
+};
+export const fetchReadOnlyProfile=async(req,res)=>{
+    try {
+        const student=await studentModel.findById(req.params.id);
+        if(!student) return res.status(404).json({
+            success:false,
+            message:"User not found!"
+        })
+        return res.status(200).json({
+            success:true,
+            student
+        })
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Something went Wrong!"
+        })
+    }
+};
+export const updateClubProfile=async(req,res)=>{
+    try {
+        const clubId=req.user.id;
+        const club=await clubModel.findById(clubId);
+        if(!club){
+            return res.status(404).json({
+                success:false,
+                message:'Club NOT FOUND'
+            });
+        }
+        const {description,category,links,phone}=req.body;
+        if(description) club.description=description;
+        if(category) club.category=category;
+        if(phone) club.phone=phone;
+        if(links) club.links=JSON.parse(links);
+        if(req.files?.heroImage?.[0]){
+            const upload=await cloudinary.uploader.upload(req.files.heroImage[0].path,{folder:"eventure/clubs/hero",});
+            club.heroImage=upload.secure_url;
+        }
+        if (req.files?.logo?.[0]) {
+        const upload = await cloudinary.uploader.upload(req.files.logo[0].path, {
+        folder: "eventure/clubs/logo",
+        });
+        club.logo = upload.secure_url;
+        }
+        await club.save();
+        return res.status(200).json({
+            success:true,
+            message:"club profile updated",
+            club
+        })
+    } catch (error) {
+        console.log(error);
+        return res.staus(500).json({
+            success:false,
+            message:"unable to update profile"
+        });
+    }
+}
+export const fetchClubProfile=async(req,res)=>{
+    try {
+        const clubId=req.user.id;
+        const club=await clubModel.findById(clubId).select("-password");
+        if(!club){
+            return res.status(404).json({
+                success:false,
+                message:"club not found"
+            })
+        }
+        return res.status(200).json({
+            success:true,
+            message:"club profile fetched",
+            club
+        })
+    } catch (error) {
+        console.log(error);
+        return res.staus(500).json({
+            success:false,
+            message:"club profile cannot be fetched"
+        });
+    }
+}
+export const fetchClubEvents=async(req,res)=>{
+    try {
+        const clubId=req.user.id;
+        const events=await eventModel.find({createdby:clubId}).sort({createdAt:-1});
+        return res.status(200).json({
+            success:true,
+            message:"events fetched",
+            events
+        })
+    } catch (error) {
+        console.log(error);
+        return res.status(500),json({
+            success:true,
+            message:"something went wrong"
+        });
+    }
+}
+export const createPost=async(req,res)=>{
+    try {
+        const {caption}=req.body;
+        const images=[];
+        if(req.files&&req.files.length>0){
+            for(const file of req.files){
+                const upload=await cloudinary.uploader.upload(file.path,{folder:"eventure/posts"});
+                images.push({url:upload.secure_url,public_id:upload.public_id});
+            }
+        }
+        if(!caption.trim()&&images.length===0){
+            return res.status(400).json({
+                success:false,
+                message:"Post must contain caption or atleast 1 image"
+            })
+        }
+        const post=await postModel.create({
+            club:req.user.id,
+            caption,
+            images
+        });
+        return res.status(201).json({
+            success:true,
+            message:"Post Created",
+            post,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Something went wrong!"
+        });
+    }
+}
+export const getClubPosts=async(req,res)=>{
+    try {
+        const posts=await postModel.find({club:req.user.id}).sort({createdAt:-1});
+        return res.status(200).json({
+            success:true,
+            posts
+        })
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Unable to fetch posts"
+        })
+    }
+}
+export const deletePost=async(req,res)=>{
+    try {
+        const{id}=req.params;
+        const post=await postModel.findById(id);
+        if(!post){
+            return res.status(404).json({
+                success:false,
+                message:"post not found"
+            })
+        }
+        if(post.club.toString()!=req.user.id){
+            return res.status(400).json({
+                success:false,
+                message:"Unauthorised"
+            }
+            )
+        }
+        for(const image of post.images){
+            if(image.public_id){
+                await cloudinary.uploader.destroy(image.public_id);
+            }
+        }
+        await post.deleteOne();
+        return res.status(200).json({
+            success:true,
+            message:"post deleted!"
+        })
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"unable to delete post"
+        })
+    }
+}
+export const getClubPostById=async(req,res)=>{
+    try {
+        const {id}=req.params;
+        const posts=await postModel.find({club:id}).sort({createdAt:-1});
+        return res.status(200).json({
+            success:true,
+            posts
+        })
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"unable to fetch posts"
+        })
+    }
+}

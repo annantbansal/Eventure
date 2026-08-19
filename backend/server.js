@@ -1,0 +1,24 @@
+import express from 'express';
+import cors from 'cors'
+import 'dotenv/config'
+import connectDB from './config/mongoDB.js';
+import {connectCloudinary} from './config/cloudinary.js';
+import authRouter from './routes/authRoutes.js';
+import eventRouter from './routes/eventRoutes.js';
+import clubRouter from './routes/clubRoutes.js';
+
+const app=express()
+const port=process.env.PORT||4000;
+connectDB();
+connectCloudinary();
+
+app.use(express.json())
+app.use(cors())
+app.use('/api/auth',authRouter);
+app.use('/api/event',eventRouter);
+app.use('/api/dashboard',clubRouter);
+app.get('/',(req,res)=>{
+    res.send('API WORKING');
+})
+
+app.listen(port,()=>console.log('server started on port:'+port))

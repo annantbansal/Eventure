@@ -1,0 +1,23 @@
+import express from 'express';
+import { protectClub } from '../middleware/authMiddleware.js';
+import { createPost, deletePost, downloadParticipantsExcel, downloadParticpantsPdf, fetchClubEvents, fetchClubProfile, fetchReadOnlyProfile, getClubDashboard, getClubPostById, getClubPosts, getEventAnalytics, initialsearch, predictEventFull, updateClubProfile } from '../controllers/clubController.js';
+import upload from '../middleware/multer.js';
+const clubRouter=express.Router();
+clubRouter.get('/club',protectClub,getClubDashboard);
+clubRouter.get('/event/:id',protectClub,getEventAnalytics);
+clubRouter.get('/event/:id/pdf',protectClub,downloadParticpantsPdf);
+clubRouter.get('/event/:id/excel',protectClub,downloadParticipantsExcel);
+clubRouter.get('/event/:id/predict',protectClub,predictEventFull);
+clubRouter.get('/search/:id',protectClub,fetchReadOnlyProfile);
+clubRouter.get('/search',protectClub,initialsearch);
+clubRouter.put('/profile/update',protectClub,upload.fields([
+    {name:"heroImage",maxCount:1},
+    {name:"logo",maxCount:1}
+]),updateClubProfile);
+clubRouter.get('/profile',protectClub,fetchClubProfile)
+clubRouter.get('/events',protectClub,fetchClubEvents);
+clubRouter.post('/post',protectClub,upload.array("images",5),createPost);
+clubRouter.get('/posts',protectClub,getClubPosts);
+clubRouter.delete('/post/:id',protectClub,deletePost);
+clubRouter.get('/posts/:id',getClubPostById);
+export default clubRouter;

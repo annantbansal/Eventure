@@ -1,0 +1,12 @@
+import express from 'express';
+import { protectClub, protectStudent } from '../middleware/authMiddleware.js';
+import { createEvent, getEventById, getEventsByClub, getUpcomingEvents, qrscanMarkAttendence, registerForEvent } from '../controllers/eventController.js';
+import upload from '../middleware/multer.js';
+const eventRouter=express.Router();
+eventRouter.post('/create-event',protectClub,upload.fields([{name:"heroimage",maxCount:1},{name:"speakers"},{name:"partners"}]),createEvent);
+eventRouter.get('/upcomingevents',getUpcomingEvents);
+eventRouter.post('/:eventId/registerevent',protectStudent,registerForEvent);
+eventRouter.post('/scan/markpresent',protectClub,qrscanMarkAttendence);
+eventRouter.get('/clubevents',protectClub,getEventsByClub);
+eventRouter.get('/:id',getEventById);
+export default eventRouter;
