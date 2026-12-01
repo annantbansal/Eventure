@@ -19,12 +19,25 @@ const clubSchema = new mongoose.Schema({
     linkedin:{type:String,default:""},
     website:{type:String,default:""},
   },
-  members:[
+  coreTeam: [
     {
-      name:String,
-      position:String,
-      profilePic:String,
-    },
+      name: { type: String, required: true, trim: true },
+      designation: { type: String, required: true, trim: true },
+      email: { type: String, required: true, trim: true, lowercase: true },
+      profileLink: { type: String, default: "", trim: true }
+    }
+  ],
+
+  // Complete club membership list
+  members: [
+    {
+      name: { type: String, required: true, trim: true },
+      email: { type: String, default:"", trim: true, lowercase: true },
+
+      // Keep these temporarily for compatibility with existing records
+      position: { type: String, default: "" },
+      profilePic: { type: String, default: "" }
+    }
   ],
 }, { timestamps: true });
 export default mongoose.model('Club',clubSchema);

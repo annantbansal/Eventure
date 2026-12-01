@@ -198,7 +198,7 @@ export const updateClubProfile=async(req,res)=>{
         })
     } catch (error) {
         console.log(error);
-        return res.staus(500).json({
+        return res.status(500).json({
             success:false,
             message:"unable to update profile"
         });
@@ -221,12 +221,95 @@ export const fetchClubProfile=async(req,res)=>{
         })
     } catch (error) {
         console.log(error);
-        return res.staus(500).json({
+        return res.status(500).json({
             success:false,
             message:"club profile cannot be fetched"
         });
     }
 }
+
+export const updateClubTeam = async (req, res) => {
+    try {
+        const clubId = req.user.id;
+        const { coreTeam, members } = req.body;
+
+        // Validate arrays
+        if (!Array.isArray(coreTeam) || !Array.isArray(members)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid core team or members data"
+            });
+        }
+
+        // Validate core team
+        for (const person of coreTeam) {
+            if (
+                typeof person.name !== "string" || !person.name.trim() ||
+                typeof person.designation !== "string" || !person.designation.trim() ||
+                typeof person.email !== "string" || !person.email.trim()
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Core team name, designation and email are required"
+                });
+            }
+        }
+
+        // Validate normal members
+        for (const member of members) {
+            if (
+                typeof member.name !== "string" || !member.name.trim() ||
+                typeof member.email !== "string" || !member.email.trim()
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Every member must have a name and email"
+                });
+            }
+        }
+
+        const club = await clubModel.findById(clubId);
+
+        if (!club) {
+            return res.status(404).json({
+                success: false,
+                message: "Club not found"
+            });
+        }
+
+        // Update core team
+        club.coreTeam = coreTeam.map(person => ({
+            name: person.name.trim(),
+            designation: person.designation.trim(),
+            email: person.email.trim().toLowerCase(),
+            profileLink: person.profileLink?.trim() || ""
+        }));
+
+        // Update normal members
+        club.members = members.map(member => ({
+            name: member.name.trim(),
+            email: member.email.trim().toLowerCase()
+        }));
+
+        await club.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Team and members updated successfully",
+            coreTeam: club.coreTeam,
+            members: club.members
+        });
+
+    } catch (error) {
+        console.error("Update Club Team Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update team and members"
+        });
+    }
+};
+
 export const fetchClubEvents=async(req,res)=>{
     try {
         const clubId=req.user.id;
@@ -238,7 +321,7 @@ export const fetchClubEvents=async(req,res)=>{
         })
     } catch (error) {
         console.log(error);
-        return res.status(500),json({
+        return res.status(500).json({
             success:true,
             message:"something went wrong"
         });
