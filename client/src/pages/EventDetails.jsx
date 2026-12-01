@@ -37,7 +37,7 @@ const EventDetails = () => {
       const token=localStorage.getItem('token');
       const result=await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/event/${id}/registerevent`,{},{headers:{Authorization:`Bearer ${token}`}});
       if(result.data.success){
-        toast.success("Successfully Registered! Check your email for details.");
+        toast.success(result.data.message);
       }else{
         toast.error(Response.data.message||"Registration Failed")
       }
