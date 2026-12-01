@@ -285,3 +285,135 @@ export const getEventsByClub=async(req,res)=>{
         })
     }
 };
+export const resendQRTicket=async(req,res)=>{
+    try {
+        const {eventId}=req.params;
+        const userId=req.user.id;
+        const event=await eventModel.findById(eventId);
+        if(!event){
+            return res.status(404).json({
+                success:false,
+                message:"Event not found"
+            });
+        }
+        const isRegistered=event.registered.some(id=>id.toString()===userId.toString());
+        if(!isRegistered){
+            return res.status(403).json({
+                success:false,
+                message:"You are not registered for this event"
+            });
+        }
+        const eventStart=new Date(event.date).getTime();
+        const eventEnd=eventStart+event.duration*60*60*1000;
+        if(Date.now()>=eventEnd){
+            return res.status(400).json({
+                success:false,
+                message:"Event has already ended"
+            });
+        }
+        const student=await studentModel.findById(userId);
+        if(!student){
+            return res.status(404).json({
+                success:false,
+                message:"Student not found"
+            });
+        }
+        const expiry=Math.floor((eventEnd-Date.now())/1000);
+        const qrData=jwt.sign({eventId,userId},process.env.QR_SECRET,{expiresIn:expiry});
+        const qrBuffer=await QRCode.toBuffer(qrData);
+        const mailOptions={
+            from:`"Eventure" <${process.env.GMAIL_USER}>`,
+            to:student.email,
+            subject:`Registration Confirmed: ${event.title}`,
+            html:`
+            <div style="font-family: Arial, sans-serif; background: #f9f9f9; padding: 20px;">
+          <div style="max-width: 600px; margin: auto; background: white; border-radius: 10px; overflow: hidden;">
+            <div style="background: linear-gradient(to right, #4f46e5, #9333ea); padding: 15px 30px; color: white;">
+              <h1 style="margin: 0;">🎟️ Eventure</h1>
+            </div>
+            <div style="padding: 25px 30px;">
+              <h2 style="color: #333;">Hello ${student.name},</h2>
+              <p>You’ve successfully registered for <strong>${event.title}</strong>.</p>
+              <p><strong>Date:</strong> ${new Date(event.date).toLocaleDateString()}</p>
+              <p><strong>Location:</strong> ${event.location}</p>
+              <p style="margin-top: 20px;">Show this QR code at the entry gate:</p>
+              <div style="text-align: center; margin-top: 10px;">
+                <img src="cid:qrcode" alt="QR Code" style="width: 150px; height: 150px;" />
+              </div>
+              <p style="color: gray; font-size: 0.9rem; margin-top: 20px;">
+                Please keep this email safe as your entry ticket.
+              </p>
+            </div>
+            <div style="background: #f3f4f6; text-align: center; padding: 10px;">
+              <p style="margin: 0; color: #777;">© ${new Date().getFullYear()} Eventure</p>
+            </div>
+          </div>
+        </div>
+            `,
+            attachments:[
+                {
+                    filename:'qrcode.png',
+                    content:qrBuffer,
+                    cid:'qrcode'
+                }
+            ]
+        };
+        await transporter.sendMail(mailOptions);
+        return res.status(200).json({
+            success:true,
+            message:"Ticket resent successfully"
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Unable to resend ticket"
+        });
+    }
+};
+export const cancelEventRegistration=async(req,res)=>{
+    try {
+        const {eventId}=req.params;
+        const userId=req.user.id;
+        const event=await eventModel.findById(eventId);
+        if(!event){
+            return res.status(404).json({
+                success:false,
+                message:"Event not found"
+            });
+        }
+        const isRegistered=event.registered.some(id=>id.toString()===userId.toString());
+        if(!isRegistered){
+            return res.status(400).json({
+                success:false,
+                message:"You are not registered for this event"
+            });
+        }
+        const eventStart=new Date(event.date).getTime();
+        if(Date.now()>eventStart){
+            return res.status(400).json({
+                success:false,
+                message:'Booking cannot be cancelled after event has start'
+            });
+        }
+        const hasAttended=event.attended?.some(id=>id.toString()===userId.toString());
+        if(hasAttended){
+            return res.status(400).json({
+                success:false,
+                message:"Attendence already marked"
+            });
+        }
+        event.registered=event.registered.filter(id=>id.toString()!==userId.toString());
+        await event.save();
+        return res.status(200).json({
+            success:true,
+            message:"Booking cancelled sucessfully"
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success:false,
+            message:"Unable to cancel booking"
+        });
+    }
+}

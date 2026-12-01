@@ -6,6 +6,7 @@ import {connectCloudinary} from './config/cloudinary.js';
 import authRouter from './routes/authRoutes.js';
 import eventRouter from './routes/eventRoutes.js';
 import clubRouter from './routes/clubRoutes.js';
+import reviewRouter from './routes/reviewRoutes.js';
 
 const app=express()
 const port=process.env.PORT||4000;
@@ -17,6 +18,7 @@ app.use(cors())
 app.use('/api/auth',authRouter);
 app.use('/api/event',eventRouter);
 app.use('/api/dashboard',clubRouter);
+app.use('/api/review',reviewRouter);
 app.get('/',(req,res)=>{
     res.send('API WORKING');
 })

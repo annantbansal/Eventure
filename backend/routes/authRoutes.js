@@ -7,6 +7,7 @@ authRouter.post('/signup/student',studentSignup);
 authRouter.post('/signup/club',clubSignup);
 authRouter.post('/login',login);
 authRouter.get('/fetch',fetchuser);
+
 authRouter.put('/profileupdate',protectStudent,upload.fields([
     { name: "heroImage", maxCount: 1 },
     { name: "profilePic", maxCount: 1 },

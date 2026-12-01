@@ -1,7 +1,7 @@
 import React, { useContext } from 'react'
 import logo from '../assets/logo.png';
 import { NavLink, useNavigate,Link} from 'react-router-dom';
-import {CirclePlus, Home, LogOut, Search, UserIcon,LayoutDashboardIcon} from 'lucide-react';
+import {CirclePlus, Home, LogOut, Search, UserIcon,LayoutDashboardIcon,CalendarCheck} from 'lucide-react';
 import { dummyUserData } from '../assets/assets';
 import { AuthContext } from '../context/AuthContext';
 import { UserContext } from '../context/UserContext';
@@ -37,6 +37,21 @@ const Sidebar = ({sidebarOpen,setSidebarOpen}) => {
             <UserIcon className='w-5 h-5'></UserIcon>
             <p>Profile</p>
             </NavLink>}
+            {role === 'student' && (
+            <NavLink to="/my-events"
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) =>
+            `px-3.5 py-2 flex items-center gap-3 rounded-xl ${
+            isActive
+            ? 'bg-indigo-50 text-indigo-700'
+            : 'hover:bg-gray-50'
+           }`
+          }
+          >
+            <CalendarCheck className="w-5 h-5" />
+            <p>My Bookings</p>
+          </NavLink>
+          )}
           </div>
           {role=='club'&&<Link to='/createevent' className='flex items-center justify-center gap-2 py-2.5 mt-6 mx-6 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-700 hover:to-purple-800 active:scale-95 transition text-white cursor-pointer'>
               <CirclePlus className='w-5 h-5'></CirclePlus>

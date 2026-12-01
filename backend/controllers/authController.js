@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 import clubModel from "../models/clubModel.js";
 import studentModel from "../models/studentModel.js";
 import { cloudinary } from "../config/cloudinary.js";
+import eventModel from "../models/eventModel.js";
+import reviewModel from "../models/reviewModel.js";
 const generateToken=(id,role)=>{
     return jwt.sign({id,role},process.env.JWT_SECRET);
 }
@@ -225,4 +227,76 @@ export const fetchStudentProfile = async (req, res) => {
       message: "Failed to fetch profile",
     });
   }
+};
+export const getMyEvents=async(req,res)=>{
+    try {
+        const studentId=req.user.id;
+        const events=await eventModel.find({registered:studentId})
+        .populate("createdby","clubName logo category").sort({date:-1});
+        if(events.length===0){
+            return res.status(200).json({
+                success:true,
+                message:"You haven't registered for any events yet.",
+                count:0,
+                events:[]
+            });
+        }
+        const eventIds=events.map(event=>event._id);
+        const reviews=await reviewModel.find({
+            student:studentId,
+            event:{$in:eventIds}
+        }).select("event rating comment createdAt");
+        const reviewMap=new Map();
+        reviews.forEach(review=>reviewMap.set(review.event.toString(),review));
+        const currentTime=Date.now();
+        const formattedEvents=events.map(event=>
+        {
+            const eventStart=new Date(event.date).getTime();
+            const eventEnd=eventStart+event.duration*60*60*1000;
+            const hasAttended=event.attended.some(id=>id.toString()===studentId);
+            const myReview=reviewMap.get(event._id.toString())||null;
+            let status;
+            if(currentTime<eventStart)
+                status="Upcoming";
+            else if(currentTime<eventEnd)
+                status="Ongoing";
+            else
+                status="Completed";
+            const canReview=status==='Completed'&&hasAttended&&!myReview;
+            const eventData=event.toObject();
+            delete eventData.registered;
+            delete eventData.attended;
+            return{
+                ...eventData,
+                status,
+                hasAttended,
+                hasReviewed:!!myReview,
+                canReview,
+                myReview
+            };
+        }
+        );
+        formattedEvents.sort((a,b)=>{
+            const priority={Upcoming:0,Ongoing:1,Completed:2};
+            if(priority[a.status]!==priority[b.status]){
+                return priority[a.status]-priority[b.status];
+            }
+            if(a.status==='Completed'){
+                return new Date(b.date)-new Date(a.date);
+            }
+            return new Date(a.date)-new Date(b.date);
+        });
+        return res.status(200).json({
+            success:true,
+            message:"Student events fetched successfully!",
+            count:formattedEvents.length,
+            events:formattedEvents
+        });
+    } catch (error) {
+        console.log("get my events error:",error);
+        return res.status(500).json({
+            success:false,
+            message:'failed to fetch your events'
+        });
+    }
 };

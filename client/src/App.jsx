@@ -13,6 +13,7 @@ import ClubDashboard from './pages/ClubDashboard';
 import EventAnalytics from './pages/EventAnalytics';
 import StudentProfile from './pages/StudentProfile';
 import StudentProfileRead from './pages/StudentProfileRead';
+import StudentDashboard from './pages/StudentDashboard';
 import ScanPage from './pages/ScanPage';
 
 
@@ -25,6 +26,7 @@ const App = () => {
       <Route index element={<Feed></Feed>}/>
       <Route path='discover' element={<Discover></Discover>}/>
       <Route path='profile' element={<Profile></Profile>}/>
+      <Route path='my-events' element={<StudentDashboard />} />
       <Route path='profile/:profileId' element={<Profile></Profile>}/>
       <Route path='createevent' element={<CreateEvent></CreateEvent>}/>
       <Route path='clubevents' element={<EventsByClub></EventsByClub>}/>
