@@ -101,6 +101,9 @@ export const getUpcomingEvents=async(req,res)=>{
 }
 
 export const registerForEvent = async (req, res) => {
+    console.log("========== REGISTER EVENT API HIT ==========");
+    console.log("Event ID:", req.params.eventId);
+    console.log("User:", req.user);
     try {
         const { eventId } = req.params;
         const userId = req.user.id;
@@ -239,12 +242,12 @@ export const registerForEvent = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Register Event Error:', error);
+        console.error("REGISTER EVENT ERROR:", error);
 
-        return res.status(500).json({
-            success: false,
-            message: 'Unable to complete registration'
-        });
+    return res.status(500).json({
+        success: false,
+        message: error.message || "Unable to complete registration"
+    });
     }
 };
 

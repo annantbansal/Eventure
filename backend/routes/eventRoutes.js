@@ -6,7 +6,10 @@ import { getMyEvents } from '../controllers/authController.js';
 const eventRouter=express.Router();
 eventRouter.post('/create-event',protectClub,upload.fields([{name:"heroimage",maxCount:1},{name:"speakers"},{name:"partners"}]),createEvent);
 eventRouter.get('/upcomingevents',getUpcomingEvents);
-eventRouter.post('/:eventId/registerevent',protectStudent,registerForEvent);
+eventRouter.post('/:eventId/registerevent',(req, res, next) => {
+        console.log("REGISTER ROUTE REACHED");
+        next();
+    },protectStudent,registerForEvent);
 eventRouter.get('/:eventId/my-ticket',protectStudent,downloadQRTicket);
 eventRouter.get('/my-events',protectStudent,getMyEvents);
 eventRouter.post('/scan/markpresent',protectClub,qrscanMarkAttendence);
