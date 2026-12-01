@@ -15,7 +15,8 @@ import {
   Send,
   ArrowUpRight,
   Mail,
-  Ban
+  Ban,
+  Download
 } from 'lucide-react';
 import Loading from "../components/Loading";
 const StudentDashboard = () => {
@@ -25,6 +26,7 @@ const StudentDashboard = () => {
   const [search, setSearch] = useState('');
   const [ticketLoading, setTicketLoading] = useState(null);
   const [cancelLoading, setCancelLoading] = useState(null);
+  const [downloadLoading, setDownloadLoading] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -196,6 +198,56 @@ const StudentDashboard = () => {
         setTicketLoading(null);
     }
 };
+
+const downloadTicket = async (event) => {
+    try {
+        setDownloadLoading(event._id);
+
+        const token = localStorage.getItem('token');
+
+        const res = await axios.get(
+            `${backendURL}/api/event/${event._id}/my-ticket`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                responseType: 'blob'
+            }
+        );
+
+        const blob = new Blob([res.data], {
+            type: 'image/png'
+        });
+
+        const url = window.URL.createObjectURL(blob);
+
+        const link = document.createElement('a');
+        link.href = url;
+
+        const safeTitle = event.title
+            .replace(/[^a-z0-9]/gi, '-')
+            .toLowerCase();
+
+        link.download = `${safeTitle}-ticket.png`;
+
+        document.body.appendChild(link);
+        link.click();
+
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+
+        toast.success('QR ticket downloaded successfully!');
+
+    } catch (error) {
+        console.error('Download QR Error:', error);
+
+        toast.error('Unable to download QR ticket');
+
+    } finally {
+        setDownloadLoading(null);
+    }
+};
+
 //cancel booking
 const cancelBooking = async (event) => {
 
@@ -544,6 +596,21 @@ const cancelBooking = async (event) => {
                           View Event
                           <ArrowUpRight size={15} />
                         </button>
+
+                        {/* Download QR Ticket */}
+                        {['upcoming', 'ongoing'].includes(event.status?.toLowerCase()) && (
+                            <button
+                                onClick={() => downloadTicket(event)}
+                                disabled={downloadLoading === event._id}
+                                className="flex items-center gap-1.5 text-sm font-medium text-green-600 hover:text-green-800 transition disabled:opacity-50"
+                            >
+                                <Download size={15} />
+                                {downloadLoading === event._id
+                                    ? 'Downloading...'
+                                    : 'Download QR'}
+                            </button>
+                        )}
+
                         {/* Resend QR Ticket */}
                         {['upcoming', 'ongoing'].includes(event.status?.toLowerCase()) && (
                             <button
