@@ -14,7 +14,9 @@ import EventAnalytics from './pages/EventAnalytics';
 import StudentProfile from './pages/StudentProfile';
 import StudentProfileRead from './pages/StudentProfileRead';
 import StudentDashboard from './pages/StudentDashboard';
+import ClubProfileStudent from './pages/ClubProfileStudent';
 import ScanPage from './pages/ScanPage';
+import DiscoverClubs from './pages/DiscoverClubs';
 
 
 const App = () => {
@@ -25,6 +27,8 @@ const App = () => {
       <Route path='/' element={!user?<Login></Login>:<Layout></Layout>}>
       <Route index element={<Feed></Feed>}/>
       <Route path='discover' element={<Discover></Discover>}/>
+      <Route path='searchclub' element={<DiscoverClubs></DiscoverClubs>}/>
+      <Route path="/student/clubs/:id" element={<ClubProfileStudent />}/>
       <Route path='profile' element={<Profile></Profile>}/>
       <Route path='my-events' element={<StudentDashboard />} />
       <Route path='profile/:profileId' element={<Profile></Profile>}/>

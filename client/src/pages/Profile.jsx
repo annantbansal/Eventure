@@ -11,8 +11,14 @@ import {
   Trash2,
   ImagePlus,
   Plus,
-  Linkedin
+  Linkedin,
+  MapPin,
+  Clock,
+  CalendarDays,
+  ArrowUpRight,
+  CalendarCheck
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { FaInstagram, FaLinkedinIn } from "react-icons/fa6";
 import { MdMailOutline } from "react-icons/md";
 import { CiPhone } from "react-icons/ci";
@@ -31,7 +37,8 @@ const Profile = () => {
 
   const [editOpen, setEditOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("posts");
-
+  const [events, setEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
   const [heroImageFile, setHeroImageFile] = useState(null);
   const [logoFile, setLogoFile] = useState(null);
   const [nameInput, setNameInput] = useState("");
@@ -138,6 +145,37 @@ const Profile = () => {
   useEffect(() => {
     fetchPosts();
   }, []);
+  const fetchEvents = async () => {
+  try {
+    setEventsLoading(true);
+
+    const token = localStorage.getItem("token");
+
+    const { data } = await axios.get(
+      `${import.meta.env.VITE_BACKEND_URL}/api/dashboard/events`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    if (data.success) {
+      setEvents(data.events || []);
+    }
+
+  } catch (error) {
+    console.log(error);
+    toast.error("Unable to fetch club events");
+  } finally {
+    setEventsLoading(false);
+  }
+};
+useEffect(() => {
+  if (activeTab === "events") {
+    fetchEvents();
+  }
+}, [activeTab]);
 
   const handleCreatePost = async () => {
     try {
@@ -629,10 +667,165 @@ const Profile = () => {
             </div>
           )}
 
-          {/* EVENTS TAB */}
-          {activeTab === "events" && (
-            <p className="text-gray-600">Events section coming soon…</p>
-          )}
+          
+{/* EVENTS TAB */}
+{activeTab === "events" && (
+  <div className="space-y-6">
+
+    {/* Header */}
+    <div className="flex items-center justify-between flex-wrap gap-3">
+      <div>
+        <h3 className="text-xl font-semibold text-gray-800">
+          Club Events
+        </h3>
+
+        <p className="text-sm text-gray-500 mt-1">
+          Explore events organized by {club.clubName}
+        </p>
+      </div>
+
+      <div className="px-4 py-2 rounded-lg bg-indigo-50 text-indigo-700 font-medium text-sm">
+        {events.length} {events.length === 1 ? "Event" : "Events"}
+      </div>
+    </div>
+
+    {/* Loading */}
+    {eventsLoading ? (
+      <div className="py-16 flex justify-center">
+        <Loading />
+      </div>
+    ) : events.length === 0 ? (
+
+      /* Empty State */
+      <div className="text-center py-16 bg-slate-50 rounded-xl border border-dashed border-gray-300">
+
+        <Calendar className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+
+        <h3 className="text-lg font-semibold text-gray-700">
+          No Events Yet
+        </h3>
+
+        <p className="text-sm text-gray-500 mt-2">
+          {role === "club"
+            ? "Events organized by your club will appear here."
+            : "This club hasn't organized any events yet."}
+        </p>
+
+      </div>
+
+    ) : (
+
+      /* Events Grid */
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">
+
+        {[...events]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+          .map((event) => {
+
+            const isUpcoming = new Date(event.date) >= new Date();
+
+            return (
+              <Link
+                key={event._id}
+                to={`/events/${event._id}`}
+                className="group bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+              >
+
+                {/* Event Image */}
+                <div className="relative h-48 overflow-hidden bg-gray-100">
+
+                  <img
+                    src={event.heroimage}
+                    alt={event.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+
+                  {/* Status */}
+                  <span
+                    className={`absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-semibold ${
+                      isUpcoming
+                        ? "bg-green-100 text-green-700"
+                        : "bg-gray-800/80 text-white"
+                    }`}
+                  >
+                    {isUpcoming ? "Upcoming" : "Completed"}
+                  </span>
+
+                  {/* Mode */}
+                  <span className="absolute top-3 right-3 px-3 py-1 rounded-full bg-white/90 text-gray-700 text-xs font-semibold capitalize">
+                    {event.mode}
+                  </span>
+
+                </div>
+
+                {/* Event Information */}
+                <div className="p-5 space-y-3">
+
+                  <div className="flex items-start justify-between gap-2">
+
+                    <h3 className="text-lg font-bold text-gray-800 line-clamp-2 group-hover:text-indigo-600 transition">
+                      {event.title}
+                    </h3>
+
+                    <ArrowUpRight className="w-5 h-5 text-gray-400 shrink-0 group-hover:text-indigo-600 group-hover:translate-x-1 group-hover:-translate-y-1 transition" />
+
+                  </div>
+
+                  {/* Date */}
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Calendar className="w-4 h-4 text-indigo-500 shrink-0" />
+
+                    <span>
+                      {new Date(event.date).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric"
+                      })}
+                    </span>
+                  </div>
+
+                  {/* Location */}
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <MapPin className="w-4 h-4 text-red-500 shrink-0" />
+
+                    <span className="truncate">
+                      {event.location}
+                    </span>
+                  </div>
+
+                  {/* Duration */}
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Clock className="w-4 h-4 text-blue-500 shrink-0" />
+
+                    <span>
+                      {Math.ceil(event.duration / 24)}{" "}
+                      {event.duration >= 24 ? "Days" : "Day"}
+                    </span>
+                  </div>
+
+                  {/* Footer */}
+                  <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+
+                    <span className="text-sm font-medium text-indigo-600">
+                      View Event Details
+                    </span>
+
+                    <ArrowUpRight className="w-4 h-4 text-indigo-600" />
+
+                  </div>
+
+                </div>
+
+              </Link>
+            );
+          })}
+
+      </div>
+    )}
+
+  </div>
+)}
+
 
           {/* POSTS TAB */}
           {activeTab === "posts" && (

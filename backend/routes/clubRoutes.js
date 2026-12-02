@@ -1,6 +1,6 @@
 import express from 'express';
 import { protectClub } from '../middleware/authMiddleware.js';
-import { createPost, deletePost, downloadParticipantsExcel, downloadParticpantsPdf, fetchClubEvents, fetchClubProfile, fetchReadOnlyProfile, getClubDashboard, getClubPostById, getClubPosts, getEventAnalytics, initialsearch, predictEventFull, updateClubProfile, updateClubTeam } from '../controllers/clubController.js';
+import { createPost, deletePost, downloadParticipantsExcel, downloadParticpantsPdf, fetchClubEvents, fetchClubProfile, fetchReadOnlyProfile, getAllClubs, getClubDashboard, getClubPostById, getClubPosts, getEventAnalytics, getPublicClubEvents, getPublicClubProfile, initialsearch, predictEventFull, updateClubProfile, updateClubTeam } from '../controllers/clubController.js';
 import upload from '../middleware/multer.js';
 const clubRouter=express.Router();
 clubRouter.get('/club',protectClub,getClubDashboard);
@@ -16,9 +16,12 @@ clubRouter.put('/profile/update',protectClub,upload.fields([
 ]),updateClubProfile);
 clubRouter.get('/profile',protectClub,fetchClubProfile)
 clubRouter.put('/profile/updateteam',protectClub,updateClubTeam);
-clubRouter.get('/events',protectClub,fetchClubEvents);
+clubRouter.get('/events',protectClub,fetchClubEvents);//fetch club events
 clubRouter.post('/post',protectClub,upload.array("images",5),createPost);
 clubRouter.get('/posts',protectClub,getClubPosts);
 clubRouter.delete('/post/:id',protectClub,deletePost);
 clubRouter.get('/posts/:id',getClubPostById);
+clubRouter.get('/public/clubs',getAllClubs);
+clubRouter.get('/public/clubs/:id',getPublicClubProfile);
+clubRouter.get('/public/clubs/:id/events',getPublicClubEvents);
 export default clubRouter;

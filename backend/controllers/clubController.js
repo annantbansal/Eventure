@@ -427,3 +427,67 @@ export const getClubPostById=async(req,res)=>{
         })
     }
 }
+export const getAllClubs = async (req, res) => {
+    try {
+        const clubs = await clubModel.find({})
+            .select("clubName description category logo heroImage")
+            .sort({ clubName: 1 });
+
+        return res.status(200).json({
+            success: true,
+            clubs
+        });
+
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch clubs"
+        });
+    }
+};
+export const getPublicClubProfile = async (req, res) => {
+    try {
+        const club = await clubModel.findById(req.params.id)
+            .select("-password");
+
+        if (!club) {
+            return res.status(404).json({
+                success: false,
+                message: "Club not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            club
+        });
+
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch club profile"
+        });
+    }
+};
+export const getPublicClubEvents = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const events = await eventModel.find({ createdby: id })
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            events
+        });
+
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch club events"
+        });
+    }
+};
