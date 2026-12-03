@@ -1,33 +1,181 @@
 import PDFDocument from "pdfkit";
 import eventModel from "../models/eventModel.js";
 
-export const generateEventPdf = async (eventId) => {
-  const event = await eventModel.findById(eventId).populate("registered");
-  if (!event) throw new Error("event not found");
-
-  const doc = new PDFDocument();
-  const chunks = [];
-
-  doc.on("data", (chunk) => chunks.push(chunk));
-  const pdfEnd = new Promise((resolve) => {
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-  });
-
-  doc.fontSize(18).text(`Participants for ${event.title}`, { align: "center" });
-  doc.moveDown();
-
-  if (event.registered.length === 0) {
-    doc.fontSize(14).text("No participants yet.", { align: "center" });
-  } else {
-    doc.fontSize(12).text("Name | Roll No | Branch | Year", { underline: true });
-    doc.moveDown();
-    event.registered.forEach((student, i) => {
-      doc.text(
-        `${i + 1}. ${student.name} | ${student.rollno} | ${student.branch} | ${student.year}`
-      );
-    });
+export const generateEventPdf = async (
+  eventId,
+  listType = "participants"
+) => {
+  if (!["participants", "attendees"].includes(listType)) {
+    throw new Error("Invalid list type");
   }
 
-  doc.end();
-  return await pdfEnd;
+  const event = await eventModel.findById(eventId).populate({
+    path: listType === "participants" ? "registered" : "attended",
+    select: "name rollno branch year",
+  });
+
+  if (!event) throw new Error("Event not found");
+
+  const students =
+    listType === "participants" ? event.registered : event.attended;
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: "A4",
+      margin: 45,
+      bufferPages: false,
+    });
+
+    const chunks = [];
+
+    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("error", reject);
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+
+    const pageWidth = 595.28;
+    const startX = 45;
+    const rowHeight = 25;
+
+    const columns = [
+      { title: "S.No", width: 38 },
+      { title: "Name", width: 155 },
+      { title: "Roll No", width: 105 },
+      { title: "Branch", width: 85 },
+      { title: "Year", width: 90 },
+    ];
+
+    const totalWidth = columns.reduce(
+      (sum, column) => sum + column.width,
+      0
+    );
+
+    const listTitle =
+      listType === "participants" ? "Participants" : "Attendees";
+
+    const drawPageHeader = () => {
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(19)
+        .fillColor("#4F46E5")
+        .text(`Eventure - ${listTitle}`, {
+          align: "center",
+        });
+
+      doc.moveDown(0.5);
+
+      doc
+        .fontSize(15)
+        .fillColor("#1E293B")
+        .text(event.title, {
+          align: "center",
+        });
+
+      doc.moveDown(0.5);
+
+      doc
+        .font("Helvetica")
+        .fontSize(10)
+        .fillColor("#64748B")
+        .text(
+          `Total ${listTitle}: ${students.length} | Generated: ${new Date().toLocaleDateString("en-IN")}`,
+          { align: "center" }
+        );
+
+      doc.moveDown(1.5);
+    };
+
+    const drawTableHeader = () => {
+      let x = startX;
+      const y = doc.y;
+
+      columns.forEach((column) => {
+        doc
+          .rect(x, y, column.width, rowHeight)
+          .fill("#4F46E5");
+
+        doc
+          .fillColor("#FFFFFF")
+          .font("Helvetica-Bold")
+          .fontSize(9)
+          .text(column.title, x + 4, y + 8, {
+            width: column.width - 8,
+            lineBreak: false,
+          });
+
+        x += column.width;
+      });
+
+      doc.y = y + rowHeight;
+    };
+
+    drawPageHeader();
+
+    if (students.length === 0) {
+      doc
+        .moveDown(2)
+        .font("Helvetica")
+        .fontSize(13)
+        .fillColor("#64748B")
+        .text("No students found.", { align: "center" });
+
+      doc.end();
+      return;
+    }
+
+    drawTableHeader();
+
+    students.forEach((student, index) => {
+      if (doc.y + rowHeight > 780) {
+        doc.addPage();
+        drawPageHeader();
+        drawTableHeader();
+      }
+
+      const values = [
+        String(index + 1),
+        student.name || "N/A",
+        student.rollno || "N/A",
+        student.branch || "N/A",
+        student.year || "N/A",
+      ];
+
+      const y = doc.y;
+      let x = startX;
+
+      columns.forEach((column, colIndex) => {
+        doc
+          .rect(x, y, column.width, rowHeight)
+          .fill(index % 2 === 0 ? "#F1F5F9" : "#FFFFFF");
+
+        doc
+          .rect(x, y, column.width, rowHeight)
+          .stroke("#CBD5E1");
+
+        doc
+          .font("Helvetica")
+          .fontSize(8)
+          .fillColor("#334155")
+          .text(values[colIndex], x + 4, y + 8, {
+            width: column.width - 8,
+            height: 12,
+            lineBreak: false,
+            ellipsis: true,
+          });
+
+        x += column.width;
+      });
+
+      doc.y = y + rowHeight;
+    });
+
+    doc
+      .moveDown(2)
+      .fontSize(9)
+      .fillColor("#94A3B8")
+      .text("Generated by Eventure - KIET Event Management Platform", {
+        align: "center",
+      });
+
+    doc.end();
+  });
 };

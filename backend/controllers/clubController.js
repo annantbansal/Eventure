@@ -32,91 +32,194 @@ export const getClubDashboard=async(req,res)=>{
         })
     }
 };
-export const getEventAnalytics=async(req,res)=>{
-    try {
-        const{id}=req.params;
-        const event=await eventModel.findById(id).populate('registered');
-        if(!event){
-            return res.status(404).json({
-                success:false,
-                message:"Event Not Found"
-            })
-        }
-        const branchSplit={};
-        const yearSplit={};
-        event.registered.forEach(student=>{
-            branchSplit[student.branch]=(branchSplit[student.branch]||0)+1;
-            yearSplit[student.year]=(yearSplit[student.year]||0)+1;
-        });
-        const seatFilledPercent=event.seats?((event.registered.length/event.seats)*100).toFixed(1):null;
-        return res.status(200).json({
-            success:true,
-            eventTitle:event.title,
-            totalParticipants:event.registered.length,
-            seatFilledPercent,
-            branchSplit,
-            yearSplit,
-            students:event.registered,
-            date:event.date,
-            seats:event.seats
-        });
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            success:false,
-            message:'Something Went Wrong!'
-        })
+export const getEventAnalytics = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Ensure the event belongs to the logged-in club
+    const event = await eventModel.findOne({
+      _id: id,
+      createdby: req.user.id,
+    })
+    .populate({
+      path: "registered",
+      select: "name rollno branch year email",
+    })
+    .populate({
+      path: "attended",
+      select: "name rollno branch year email",
+    });
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found or unauthorized",
+      });
     }
+
+    const participants = event.registered || [];
+    const attendees = event.attended || [];
+
+    const branchSplit = {};
+    const yearSplit = {};
+
+    participants.forEach((student) => {
+      const branch = student.branch || "Unknown";
+      const year = student.year || "Unknown";
+
+      branchSplit[branch] = (branchSplit[branch] || 0) + 1;
+      yearSplit[year] = (yearSplit[year] || 0) + 1;
+    });
+
+    const totalParticipants = participants.length;
+    const totalAttendees = attendees.length;
+
+    const seatFilledPercent =
+      event.seats != null && event.seats > 0
+        ? Number(
+            ((totalParticipants / event.seats) * 100).toFixed(1)
+          )
+        : null;
+
+    const attendanceRate =
+      totalParticipants > 0
+        ? Number(
+            ((totalAttendees / totalParticipants) * 100).toFixed(1)
+          )
+        : 0;
+
+    return res.status(200).json({
+      success: true,
+
+      eventTitle: event.title,
+      date: event.date,
+      seats: event.seats,
+
+      totalParticipants,
+      totalAttendees,
+      attendanceRate,
+      seatFilledPercent,
+
+      branchSplit,
+      yearSplit,
+
+      participants,
+      attendees,
+
+      // Backward compatibility with the old frontend
+      students: participants,
+    });
+
+  } catch (error) {
+    console.log("Event Analytics Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch event analytics",
+    });
+  }
 };
-export const downloadParticpantsPdf=async(req,res)=>{
-    try {
-        const pdfBuffer=await generateEventPdf(req.params.id);
-        res.setHeader("content-Type","application/pdf");
-        res.setHeader("Content-Disposition","attachment; filename=participants.pdf");
-        res.send(pdfBuffer);
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            success:false,
-            message:"Something Went Wrong in PDF generation"
-        })
+
+const downloadEventList = async (req, res, format, listType) => {
+  try {
+    const { id } = req.params;
+
+    // Verify event ownership before generating the file
+    const event = await eventModel.findOne({
+      _id: id,
+      createdby: req.user.id,
+    }).select("_id title");
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found or unauthorized",
+      });
     }
-}
-export const downloadParticipantsExcel=async(req,res)=>{
-    try {
-        const excelbuffer=await generateEventExcel(req.params.id);
-        res.setHeader(
-            "Content-Type",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
-        res.setHeader(
-      "Content-Disposition",
-      "attachment; filename=participants.xlsx"
+
+    const fileName = `${event.title
+      .replace(/[^a-z0-9]/gi, "_")
+      .toLowerCase()}_${listType}`;
+
+    if (format === "pdf") {
+      const buffer = await generateEventPdf(id, listType);
+
+      res.setHeader("Content-Type", "application/pdf");
+
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${fileName}.pdf"`
+      );
+
+      return res.send(buffer);
+    }
+
+    if (format === "excel") {
+      const buffer = await generateEventExcel(id, listType);
+
+      res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${fileName}.xlsx"`
+      );
+
+      return res.send(Buffer.from(buffer));
+    }
+
+  } catch (error) {
+    console.log("Event List Download Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to generate download",
+    });
+  }
+};
+
+export const downloadParticpantsPdf = (req, res) => {
+  return downloadEventList(req, res, "pdf", "participants");
+};
+
+export const downloadParticipantsExcel = (req, res) => {
+  return downloadEventList(req, res, "excel", "participants");
+};
+
+export const downloadAttendeesPdf = (req, res) => {
+  return downloadEventList(req, res, "pdf", "attendees");
+};
+
+export const downloadAttendeesExcel = (req, res) => {
+  return downloadEventList(req, res, "excel", "attendees");
+};
+
+export const predictEventFull = async (req, res) => {
+  try {
+    const result = await predictEventFullness(
+      req.params.id,
+      req.user.id
     );
-    res.send(excelbuffer);
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            success:false,
-            message:"Something went wrong in excel generation"
-        })
-    }
-}
-export const predictEventFull=async(req,res)=>{
-    try {
-        const result=await predictEventFullness(req.params.id);
-        return res.status(200).json({
-            success:true,
-            prediction:result
-        })
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            success:false,
-            message:"Prediction Cannot Be Made!"
-        })
-    }
+
+    return res.status(200).json({
+      success: true,
+      prediction: result,
+    });
+
+  } catch (error) {
+    console.log("Event Prediction Error:", error);
+
+    const status = error.message === "Event not found" ? 404 : 500;
+
+    return res.status(status).json({
+      success: false,
+      message: error.message || "Prediction cannot be made",
+    });
+  }
 };
+
 export const initialsearch=async(req,res)=>{
     try {
         const {name,rollno,branch,year,email,phone,page=1,limit=12}=req.query;

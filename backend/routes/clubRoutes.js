@@ -1,12 +1,14 @@
 import express from 'express';
 import { protectClub } from '../middleware/authMiddleware.js';
-import { createPost, deletePost, downloadParticipantsExcel, downloadParticpantsPdf, fetchClubEvents, fetchClubProfile, fetchReadOnlyProfile, getAllClubs, getClubDashboard, getClubPostById, getClubPosts, getEventAnalytics, getPublicClubEvents, getPublicClubProfile, initialsearch, predictEventFull, updateClubProfile, updateClubTeam } from '../controllers/clubController.js';
+import { createPost, deletePost, downloadAttendeesExcel, downloadAttendeesPdf, downloadParticipantsExcel, downloadParticpantsPdf, fetchClubEvents, fetchClubProfile, fetchReadOnlyProfile, getAllClubs, getClubDashboard, getClubPostById, getClubPosts, getEventAnalytics, getPublicClubEvents, getPublicClubProfile, initialsearch, predictEventFull, updateClubProfile, updateClubTeam } from '../controllers/clubController.js';
 import upload from '../middleware/multer.js';
 const clubRouter=express.Router();
 clubRouter.get('/club',protectClub,getClubDashboard);
 clubRouter.get('/event/:id',protectClub,getEventAnalytics);
 clubRouter.get('/event/:id/pdf',protectClub,downloadParticpantsPdf);
 clubRouter.get('/event/:id/excel',protectClub,downloadParticipantsExcel);
+clubRouter.get('/event/:id/attendees/pdf',protectClub,downloadAttendeesPdf);
+clubRouter.get('/event/:id/attendees/excel',protectClub,downloadAttendeesExcel);
 clubRouter.get('/event/:id/predict',protectClub,predictEventFull);
 clubRouter.get('/search/:id',protectClub,fetchReadOnlyProfile);
 clubRouter.get('/search',protectClub,initialsearch);
