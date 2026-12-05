@@ -600,7 +600,7 @@ const cancelBooking = async (event) => {
                         </button>
 
                         {/* Download QR Ticket */}
-                        {['upcoming', 'ongoing'].includes(event.status?.toLowerCase()) && (
+                        {!event.hasAttended&&(['upcoming', 'ongoing'].includes(event.status?.toLowerCase()) && (
                             <button
                                 onClick={() => downloadTicket(event)}
                                 disabled={downloadLoading === event._id}
@@ -611,7 +611,7 @@ const cancelBooking = async (event) => {
                                     ? 'Generating Ticket...'
                                     : 'Download Ticket'}
                             </button>
-                        )}
+                        ))}
 
                         {/* Resend QR Ticket */}
                         {['upcoming', 'ongoing'].includes(event.status?.toLowerCase()) && (
