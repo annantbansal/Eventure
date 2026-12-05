@@ -27,8 +27,9 @@ const ScanPage = () => {
         await scanner.start(
           { facingMode: "environment" },
           {
-            fps: 10,
-            qrbox: 250,
+            fps: 15,
+            qrbox: { width: 250, height: 250 },
+            aspectRatio: 1
           },
           async (decodedText) => {
             await scanner.stop();

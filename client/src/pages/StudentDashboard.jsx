@@ -199,6 +199,7 @@ const StudentDashboard = () => {
     }
 };
 
+
 const downloadTicket = async (event) => {
     try {
         setDownloadLoading(event._id);
@@ -216,7 +217,7 @@ const downloadTicket = async (event) => {
         );
 
         const blob = new Blob([res.data], {
-            type: 'image/png'
+            type: 'application/pdf'
         });
 
         const url = window.URL.createObjectURL(blob);
@@ -228,20 +229,21 @@ const downloadTicket = async (event) => {
             .replace(/[^a-z0-9]/gi, '-')
             .toLowerCase();
 
-        link.download = `${safeTitle}-ticket.png`;
+        link.download = `${safeTitle}-eventure-ticket.pdf`;
 
         document.body.appendChild(link);
         link.click();
 
         document.body.removeChild(link);
+
         window.URL.revokeObjectURL(url);
 
-        toast.success('QR ticket downloaded successfully!');
+        toast.success('Your Eventure ticket is ready!');
 
     } catch (error) {
-        console.error('Download QR Error:', error);
+        console.error('Download Ticket Error:', error);
 
-        toast.error('Unable to download QR ticket');
+        toast.error('Unable to download event ticket');
 
     } finally {
         setDownloadLoading(null);
@@ -606,8 +608,8 @@ const cancelBooking = async (event) => {
                             >
                                 <Download size={15} />
                                 {downloadLoading === event._id
-                                    ? 'Downloading...'
-                                    : 'Download QR'}
+                                    ? 'Generating Ticket...'
+                                    : 'Download Ticket'}
                             </button>
                         )}
 

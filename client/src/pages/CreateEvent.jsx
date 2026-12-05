@@ -271,7 +271,7 @@ const CreateEvent = () => {
           <input
             type="number"
             name="seats"
-            placeholder="Seats (optional)"
+            placeholder="Seats*"
             value={formData.seats}
             onChange={handleChange}
             className="w-full p-3 border rounded"

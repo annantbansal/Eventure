@@ -4,6 +4,10 @@ import QRCode from 'qrcode';
 import studentModel from '../models/studentModel.js';
 import { transporter } from "../config/mail.js";
 import jwt from 'jsonwebtoken';
+import PDFDocument from 'pdfkit';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import fs from 'fs';
 export const createEvent=async(req,res)=>{
     try {
         const {title,date,duration,location,mode,about,speakers,benefits,partners,timings,seats,eligibility}=req.body;
@@ -165,7 +169,15 @@ export const registerForEvent = async (req, res) => {
             { expiresIn: expiry }
         );
 
-        const qrBuffer = await QRCode.toBuffer(qrData);
+        const qrBuffer = await QRCode.toBuffer(qrData, {
+            width: 450,
+            margin: 4,
+            errorCorrectionLevel: 'M',
+            color: {
+                dark: '#1E1B4B',
+                light: '#FFFFFF'
+            }
+        });
 
         // Register student FIRST
         event.registered.push(userId);
@@ -252,12 +264,89 @@ export const registerForEvent = async (req, res) => {
 };
 
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Logo stored at backend/assets/logo.png
+const EVENTURE_LOGO = path.resolve(
+    __dirname,
+    '../assets/logo.png'
+);
+
+// Fetch Cloudinary images safely.
+// If an image is unavailable, the ticket can still be generated.
+const fetchTicketImage = async (imageUrl) => {
+    try {
+        if (!imageUrl || !imageUrl.startsWith('https://')) {
+            return null;
+        }
+
+        const response = await fetch(imageUrl, {
+            signal: AbortSignal.timeout(7000)
+        });
+
+        if (!response.ok) return null;
+
+        const contentType = response.headers.get('content-type') || '';
+
+        if (!contentType.startsWith('image/')) return null;
+
+        const arrayBuffer = await response.arrayBuffer();
+
+        // Avoid unexpectedly large image downloads.
+        if (arrayBuffer.byteLength > 5 * 1024 * 1024) {
+            return null;
+        }
+
+        return Buffer.from(arrayBuffer);
+
+    } catch (error) {
+        console.error('Ticket Image Fetch Error:', error.message);
+        return null;
+    }
+};
+
+// Format event date in Indian timezone.
+const formatTicketDate = (date) => {
+    return new Date(date).toLocaleDateString('en-IN', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata'
+    });
+};
+
+// Draw a small information block.
+const drawTicketInfo = (doc, label, value, x, y, width = 155) => {
+    doc.font('Helvetica')
+        .fontSize(8)
+        .fillColor('#64748B')
+        .text(label.toUpperCase(), x, y, {
+            width,
+            lineBreak: false
+        });
+
+    doc.font('Helvetica-Bold')
+        .fontSize(11)
+        .fillColor('#1E293B')
+        .text(String(value || 'Not specified'), x, y + 14, {
+            width,
+            height: 30,
+            ellipsis: true
+        });
+};
+
+
 export const downloadQRTicket = async (req, res) => {
     try {
         const { eventId } = req.params;
         const userId = req.user.id;
 
-        const event = await eventModel.findById(eventId);
+        // 1. Fetch event and organizer details
+        const event = await eventModel
+            .findById(eventId)
+            .populate('createdby');
 
         if (!event) {
             return res.status(404).json({
@@ -266,7 +355,7 @@ export const downloadQRTicket = async (req, res) => {
             });
         }
 
-        // Verify that the student is registered
+        // 2. Verify student registration
         const isRegistered = event.registered.some(
             id => id.toString() === userId.toString()
         );
@@ -278,7 +367,7 @@ export const downloadQRTicket = async (req, res) => {
             });
         }
 
-        // Check event expiry
+        // 3. Check event expiry
         const eventStart = new Date(event.date).getTime();
         const eventEnd = eventStart + event.duration * 60 * 60 * 1000;
 
@@ -289,8 +378,24 @@ export const downloadQRTicket = async (req, res) => {
             });
         }
 
-        // Generate a fresh QR token
-        const expiry = Math.floor((eventEnd - Date.now()) / 1000);
+        // 4. Fetch student details
+        const student = await studentModel.findById(userId);
+
+        if (!student) {
+            return res.status(404).json({
+                success: false,
+                message: 'Student not found'
+            });
+        }
+
+        // 5. Generate the SAME JWT payload used by the QR scanner
+        if (!process.env.QR_SECRET) {
+            throw new Error('QR_SECRET is not configured');
+        }
+
+        const expiry = Math.floor(
+            (eventEnd - Date.now()) / 1000
+        );
 
         const qrData = jwt.sign(
             { eventId, userId },
@@ -298,26 +403,279 @@ export const downloadQRTicket = async (req, res) => {
             { expiresIn: expiry }
         );
 
-        const qrBuffer = await QRCode.toBuffer(qrData);
+        const qrBuffer = await QRCode.toBuffer(qrData, {
+            width: 450,
+            margin: 4,
+            errorCorrectionLevel: 'M',
+            color: {
+                dark: '#1E1B4B',
+                light: '#FFFFFF'
+            }
+        });
 
-        // Return QR image as a downloadable PNG
+        // 6. Fetch event poster and club logo.
+        // Both are optional; PDF generation continues if either fails.
+        const [heroBuffer, clubLogoBuffer] = await Promise.all([
+            fetchTicketImage(event.heroimage),
+            fetchTicketImage(event.createdby?.logo)
+        ]);
+
+        // 7. Create PDF
+        const doc = new PDFDocument({
+            size: [420, 740],
+            margins: {
+                top: 0,
+                bottom: 0,
+                left: 0,
+                right: 0
+            },
+            autoFirstPage: true,
+            compress: true
+        });
+
+        const chunks = [];
+
+        const pdfBufferPromise = new Promise((resolve, reject) => {
+            doc.on('data', chunk => chunks.push(chunk));
+            doc.on('end', () => resolve(Buffer.concat(chunks)));
+            doc.on('error', reject);
+        });
+
+        // Background
+        doc.rect(0, 0, 420, 740)
+            .fill('#F8FAFC');
+
+        // Main white ticket surface
+        doc.roundedRect(15, 15, 390, 710, 18)
+            .fillAndStroke('#FFFFFF', '#E2E8F0');
+
+        // Header
+        doc.roundedRect(15, 15, 390, 80, 18)
+            .fill('#FFFFFF');
+
+        if (fs.existsSync(EVENTURE_LOGO)) {
+            doc.image(EVENTURE_LOGO, 32, 35, {
+                fit: [160, 40],
+                align: 'left',
+                valign: 'center'
+            });
+        } else {
+            doc.font('Helvetica-Bold')
+                .fontSize(25)
+                .fillColor('#312E81')
+                .text('Eventure', 32, 38);
+        }
+
+        // Confirmed badge
+        doc.roundedRect(290, 39, 94, 27, 13)
+            .fill('#ECFDF5');
+
+        doc.font('Helvetica-Bold')
+            .fontSize(9)
+            .fillColor('#047857')
+            .text('CONFIRMED', 300, 48, {
+                width: 80,
+                align: 'center'
+            });
+
+
+        // Indigo-to-purple gradient banner
+        const gradient = doc.linearGradient(15, 95, 405, 195);
+
+        gradient
+            .stop(0, '#6366F1')
+            .stop(1, '#9333EA');
+
+        doc.rect(15, 95, 390, 105)
+            .fill(gradient);
+
+        doc.font('Helvetica-Bold')
+            .fontSize(9)
+            .fillColor('#E0E7FF')
+            .text('YOUR EVENT PASS', 32, 112);
+
+        doc.font('Helvetica-Bold')
+            .fontSize(21)
+            .fillColor('#FFFFFF')
+            .text(event.title || 'Event', 32, 132, {
+                width: 350,
+                height: 52,
+                ellipsis: true
+            });
+
+        doc.font('Helvetica')
+            .fontSize(10)
+            .fillColor('#F3E8FF')
+            .text(
+                event.createdby?.clubName || 'Eventure Club',
+                32,
+                179,
+                { width: 340, ellipsis: true }
+            );
+
+        // Event poster
+        if (heroBuffer) {
+            doc.image(heroBuffer, 32, 215, {
+                fit: [356, 125],
+                align: 'center',
+                valign: 'center'
+            });
+        } else {
+            doc.roundedRect(32, 215, 356, 125, 10)
+                .fill('#EEF2FF');
+
+            doc.font('Helvetica-Bold')
+                .fontSize(16)
+                .fillColor('#6366F1')
+                .text('EVENTURE', 32, 268, {
+                    width: 356,
+                    align: 'center'
+                });
+        }
+
+        // Attendee details
+        doc.font('Helvetica')
+            .fontSize(8)
+            .fillColor('#64748B')
+            .text('TICKET HOLDER', 32, 357);
+
+        doc.font('Helvetica-Bold')
+            .fontSize(17)
+            .fillColor('#1E293B')
+            .text(student.name || 'Student', 32, 372, {
+                width: 250,
+                ellipsis: true
+            });
+
+        doc.font('Helvetica')
+            .fontSize(9)
+            .fillColor('#64748B')
+            .text(
+                `Roll No: ${student.rollno || 'N/A'}`,
+                32,
+                396
+            );
+
+        // Optional club logo
+        if (clubLogoBuffer) {
+            doc.image(clubLogoBuffer, 330, 360, {
+                fit: [55, 55],
+                align: 'center',
+                valign: 'center'
+            });
+        }
+
+        // Divider
+        doc.moveTo(32, 420)
+            .lineTo(388, 420)
+            .lineWidth(1)
+            .strokeColor('#E2E8F0')
+            .stroke();
+
+        // Event information
+        drawTicketInfo(
+            doc,
+            'Event Date',
+            formatTicketDate(event.date),
+            32,
+            438,
+            180
+        );
+
+        drawTicketInfo(
+            doc,
+            'Timings',
+            event.timings || `${event.duration} hours`,
+            220,
+            438,
+            168
+        );
+
+        drawTicketInfo(
+            doc,
+            'Venue',
+            event.location || 'Not specified',
+            32,
+            487,
+            180
+        );
+
+        drawTicketInfo(
+            doc,
+            'Mode',
+            event.mode || 'Not specified',
+            220,
+            487,
+            168
+        );
+
+        // QR section background
+        doc.roundedRect(32, 535, 356, 150, 12)
+            .fill('#F8FAFC')
+            .stroke('#E2E8F0');
+
+        doc.font('Helvetica-Bold')
+            .fontSize(10)
+            .fillColor('#312E81')
+            .text('SCAN FOR EVENT ENTRY', 32, 547, {
+                width: 356,
+                align: 'center'
+            });
+
+        // QR code
+        doc.image(qrBuffer, 155, 562, {
+            width: 110,
+            height: 110
+        });
+
+        // Footer note
+        doc.font('Helvetica')
+            .fontSize(8)
+            .fillColor('#64748B')
+            .text(
+                'Please present this QR code at the event entrance.',
+                32,
+                695,
+                {
+                    width: 356,
+                    align: 'center'
+                }
+            );
+
+        // Finish PDF
+        doc.end();
+
+        const pdfBuffer = await pdfBufferPromise;
+
+        // 8. Send PDF as attachment
+        const safeTitle = (event.title || 'event')
+            .replace(/[^a-z0-9]/gi, '-')
+            .toLowerCase();
+
         res.set({
-            'Content-Type': 'image/png',
-            'Content-Disposition': `attachment; filename="event-${eventId}-ticket.png"`,
+            'Content-Type': 'application/pdf',
+            'Content-Disposition':
+                `attachment; filename="${safeTitle}-eventure-ticket.pdf"`,
+            'Content-Length': pdfBuffer.length,
             'Cache-Control': 'no-store'
         });
 
-        return res.send(qrBuffer);
+        return res.status(200).send(pdfBuffer);
 
     } catch (error) {
-        console.error('Download QR Ticket Error:', error);
+        console.error('Download Eventure Ticket Error:', error);
+
+        if (res.headersSent) {
+            return res.end();
+        }
 
         return res.status(500).json({
             success: false,
-            message: 'Unable to download QR ticket'
+            message: 'Unable to generate your event ticket'
         });
     }
 };
+
 
 export const qrscanMarkAttendence=async(req,res)=>{
     try {
@@ -458,7 +816,15 @@ export const resendQRTicket=async(req,res)=>{
         }
         const expiry=Math.floor((eventEnd-Date.now())/1000);
         const qrData=jwt.sign({eventId,userId},process.env.QR_SECRET,{expiresIn:expiry});
-        const qrBuffer=await QRCode.toBuffer(qrData);
+        const qrBuffer=await QRCode.toBuffer(qrData, {
+            width: 450,
+            margin: 4,
+            errorCorrectionLevel: 'M',
+            color: {
+                dark: '#1E1B4B',
+                light: '#FFFFFF'
+            }
+        });
         const mailOptions={
             from:`"Eventure" <${process.env.GMAIL_USER}>`,
             to:student.email,
