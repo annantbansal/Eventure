@@ -7,7 +7,7 @@ import authRouter from './routes/authRoutes.js';
 import eventRouter from './routes/eventRoutes.js';
 import clubRouter from './routes/clubRoutes.js';
 import reviewRouter from './routes/reviewRoutes.js';
-
+import chatbotRouter from './routes/chatbotRoutes.js';
 const app=express()
 const port=process.env.PORT||4000;
 connectDB();
@@ -19,6 +19,7 @@ app.use('/api/auth',authRouter);
 app.use('/api/event',eventRouter);
 app.use('/api/dashboard',clubRouter);
 app.use('/api/review',reviewRouter);
+app.use('/api/chatbot', chatbotRouter);
 app.get('/',(req,res)=>{
     res.send('API WORKING');
 })
