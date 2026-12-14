@@ -85,6 +85,9 @@ const EventAnalytics = () => {
   const [loading, setLoading] = useState(true);
   const [predictionLoading, setPredictionLoading] = useState(false);
   const [downloadLoading, setDownloadLoading] = useState("");
+  // Sentiment Analysis
+const [sentimentResult, setSentimentResult] = useState(null);
+const [sentimentLoading, setSentimentLoading] = useState(false);
 
   // Fetch event analytics
   useEffect(() => {
@@ -156,7 +159,43 @@ const EventAnalytics = () => {
       setPredictionLoading(false);
     }
   };
+// Analyze event sentiment
+const handleSentimentAnalysis = async () => {
+  try {
+    setSentimentLoading(true);
 
+    const token = localStorage.getItem("token");
+
+    const res = await axios.post(
+      `${API}/api/dashboard/event/${id}/sentiment`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        timeout: 310000,
+      }
+    );
+
+    if (res.data.success) {
+      setSentimentResult(res.data);
+      toast.success("Sentiment analysis completed successfully!");
+    } else {
+      toast.error(
+        res.data.message || "Sentiment analysis could not be completed."
+      );
+    }
+  } catch (error) {
+    console.error("Sentiment Analysis Error:", error);
+
+    toast.error(
+      error.response?.data?.message ||
+      "Failed to analyze event sentiment."
+    );
+  } finally {
+    setSentimentLoading(false);
+  }
+};
   // Download participants or attendees
   const handleDownload = async (format) => {
     const downloadKey = `${selectedList}-${format}`;
@@ -685,6 +724,597 @@ const yearData = Object.entries(yearSplit)
 
           </div>
         )}
+
+{/* EVENT SENTIMENT ANALYSIS */}
+<div className="bg-white rounded-lg shadow mb-6 overflow-hidden">
+
+  {/* SECTION HEADER */}
+  <div className="p-5 md:p-6 border-b border-gray-100">
+
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+
+      <div>
+        <div className="flex items-center gap-2">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center text-xl">
+            ✦
+          </div>
+
+          <div>
+            <h3 className="text-xl font-bold text-gray-800">
+              AI Sentiment Analysis
+            </h3>
+
+            <p className="text-sm text-gray-400 mt-1">
+              Understand student feedback and event satisfaction.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <button
+        onClick={handleSentimentAnalysis}
+        disabled={sentimentLoading}
+        className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-700 hover:to-purple-800 text-white text-sm font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        {sentimentLoading
+          ? "✦ Analyzing Reviews..."
+          : sentimentResult
+          ? "↻ Refresh Analysis"
+          : "✦ Analyze Sentiment"}
+      </button>
+
+    </div>
+
+    <p className="text-xs text-gray-400 mt-4">
+      AI-powered analysis of submitted event reviews, identifying
+      student sentiment, feedback patterns, strengths and areas
+      for improvement.
+    </p>
+
+  </div>
+
+  {/* INITIAL STATE */}
+  {!sentimentResult && !sentimentLoading && (
+    <div className="p-8 md:p-12 text-center">
+
+      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-50 to-purple-100 flex items-center justify-center text-3xl mx-auto mb-4">
+        🤖
+      </div>
+
+      <h4 className="text-lg font-bold text-gray-800">
+        Discover What Students Think
+      </h4>
+
+      <p className="text-sm text-gray-400 max-w-lg mx-auto mt-2">
+        Generate an AI-powered report from student reviews to
+        understand overall satisfaction, sentiment distribution,
+        common feedback and possible improvements.
+      </p>
+
+      <p className="text-xs text-indigo-500 mt-4 font-medium">
+        Click Analyze Sentiment to generate your event report.
+      </p>
+
+    </div>
+  )}
+
+  {/* LOADING STATE */}
+  {sentimentLoading && (
+    <div className="p-10 text-center">
+
+      <div className="w-12 h-12 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin mx-auto mb-4" />
+
+      <h4 className="font-semibold text-gray-700">
+        Analyzing Student Feedback...
+      </h4>
+
+      <p className="text-sm text-gray-400 mt-2">
+        AI is processing reviews and generating insights.
+        This may take a few moments.
+      </p>
+
+    </div>
+  )}
+
+  {/* ANALYSIS RESULTS */}
+  {sentimentResult && !sentimentLoading && (() => {
+
+    const analysis = sentimentResult.analysis || {};
+    const health = analysis.health || {};
+    const distribution = analysis.sentiment_dist || {};
+    const summaries = analysis.summaries || {};
+    const keywords = analysis.keywords || {};
+    const insights = analysis.insights || {};
+
+    const positive = Number(distribution.Positive || 0);
+    const neutral = Number(distribution.Neutral || 0);
+    const negative = Number(distribution.Negative || 0);
+
+    const sentimentItems = [
+      {
+        label: "Positive",
+        value: positive,
+        color: "bg-emerald-500",
+        textColor: "text-emerald-700",
+        bg: "bg-emerald-50",
+      },
+      {
+        label: "Neutral",
+        value: neutral,
+        color: "bg-amber-400",
+        textColor: "text-amber-700",
+        bg: "bg-amber-50",
+      },
+      {
+        label: "Negative",
+        value: negative,
+        color: "bg-rose-500",
+        textColor: "text-rose-700",
+        bg: "bg-rose-50",
+      },
+    ];
+
+    const keywordColors = {
+      positive: "bg-emerald-50 text-emerald-700 border-emerald-100",
+      neutral: "bg-amber-50 text-amber-700 border-amber-100",
+      negative: "bg-rose-50 text-rose-700 border-rose-100",
+    };
+
+    return (
+      <div className="p-5 md:p-6 space-y-6">
+
+        {/* REPORT META */}
+        <div className="flex flex-wrap justify-between items-center gap-3">
+
+          <div>
+            <p className="text-xs text-gray-400 uppercase tracking-wide font-semibold">
+              Analysis Report
+            </p>
+
+            <p className="text-sm text-gray-600 mt-1">
+              {sentimentResult.eventTitle || eventTitle}
+            </p>
+          </div>
+
+          <span className="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-semibold">
+            {sentimentResult.analyzedReviews || 0} Reviews Analyzed
+            {sentimentResult.totalReviews > sentimentResult.analyzedReviews
+              ? ` / ${sentimentResult.totalReviews} Total`
+              : ""}
+          </span>
+
+        </div>
+
+        {/* TOP STATISTICS */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+          <div className="rounded-xl p-5 bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-100">
+            <p className="text-sm font-medium text-indigo-600">
+              Event Health Score
+            </p>
+
+            <h3 className="text-3xl font-bold text-indigo-800 mt-3">
+              {health.score != null
+                ? `${health.score}/100`
+                : "N/A"}
+            </h3>
+
+            <p className="text-xs text-indigo-500 mt-2">
+              {health.health || "Health score unavailable"}
+            </p>
+          </div>
+
+          <div className="rounded-xl p-5 bg-slate-50 border border-gray-100">
+            <p className="text-sm font-medium text-gray-500">
+              Average Rating
+            </p>
+
+            <h3 className="text-3xl font-bold text-gray-800 mt-3">
+              {analysis.avg_rating != null
+                ? `${Number(analysis.avg_rating).toFixed(2)}/5`
+                : "N/A"}
+            </h3>
+
+            <p className="text-xs text-gray-400 mt-2">
+              Average student review rating
+            </p>
+          </div>
+
+          <div className="rounded-xl p-5 bg-emerald-50 border border-emerald-100">
+            <p className="text-sm font-medium text-emerald-700">
+              Positive Feedback
+            </p>
+
+            <h3 className="text-3xl font-bold text-emerald-800 mt-3">
+              {positive}%
+            </h3>
+
+            <p className="text-xs text-emerald-600 mt-2">
+              Students with positive sentiment
+            </p>
+          </div>
+
+          <div className="rounded-xl p-5 bg-purple-50 border border-purple-100">
+            <p className="text-sm font-medium text-purple-700">
+              Total Reviews
+            </p>
+
+            <h3 className="text-3xl font-bold text-purple-800 mt-3">
+              {sentimentResult.totalReviews ?? analysis.total ?? 0}
+            </h3>
+
+            <p className="text-xs text-purple-600 mt-2">
+              Submitted event feedback
+            </p>
+          </div>
+
+        </div>
+
+        {/* SENTIMENT DISTRIBUTION */}
+        <div className="border border-gray-100 rounded-xl p-5">
+
+          <div className="mb-5">
+            <h4 className="font-bold text-gray-800">
+              Sentiment Distribution
+            </h4>
+
+            <p className="text-sm text-gray-400 mt-1">
+              Overall emotional response from student reviews
+            </p>
+          </div>
+
+          <div className="space-y-5">
+
+            {sentimentItems.map((item) => (
+
+              <div key={item.label}>
+
+                <div className="flex justify-between items-center mb-2">
+
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${item.color}`} />
+
+                    <span className="text-sm font-semibold text-gray-700">
+                      {item.label}
+                    </span>
+                  </div>
+
+                  <span className={`text-sm font-bold ${item.textColor}`}>
+                    {item.value}%
+                  </span>
+
+                </div>
+
+                <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
+
+                  <div
+                    className={`h-full ${item.color} rounded-full transition-all duration-700`}
+                    style={{
+                      width: `${Math.min(Math.max(item.value, 0), 100)}%`,
+                    }}
+                  />
+
+                </div>
+
+              </div>
+
+            ))}
+
+          </div>
+
+        </div>
+
+        {/* AI GENERATED SUMMARIES */}
+        <div>
+
+          <h4 className="font-bold text-gray-800 mb-1">
+            AI-Generated Feedback Summary
+          </h4>
+
+          <p className="text-sm text-gray-400 mb-4">
+            What students are saying about this event
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+            {[
+              {
+                title: "Positive Feedback",
+                description: summaries.positive,
+                color: "border-emerald-200 bg-emerald-50",
+                heading: "text-emerald-800",
+                icon: "😊",
+              },
+              {
+                title: "Neutral Feedback",
+                description: summaries.neutral,
+                color: "border-amber-200 bg-amber-50",
+                heading: "text-amber-800",
+                icon: "😐",
+              },
+              {
+                title: "Negative Feedback",
+                description: summaries.negative,
+                color: "border-rose-200 bg-rose-50",
+                heading: "text-rose-800",
+                icon: "😟",
+              },
+            ].map((item) => (
+
+              <div
+                key={item.title}
+                className={`rounded-xl border p-5 ${item.color}`}
+              >
+
+                <div className="flex items-center gap-2 mb-3">
+
+                  <span className="text-xl">
+                    {item.icon}
+                  </span>
+
+                  <h5 className={`font-bold text-sm ${item.heading}`}>
+                    {item.title}
+                  </h5>
+
+                </div>
+
+                <p className="text-sm text-gray-600 leading-relaxed">
+                  {item.description || "No summary available."}
+                </p>
+
+              </div>
+
+            ))}
+
+          </div>
+
+        </div>
+
+        {/* KEYWORDS */}
+        <div className="border border-gray-100 rounded-xl p-5">
+
+          <h4 className="font-bold text-gray-800">
+            Frequently Mentioned Keywords
+          </h4>
+
+          <p className="text-sm text-gray-400 mt-1 mb-5">
+            Important topics identified from student feedback
+          </p>
+
+          <div className="space-y-4">
+
+            {["positive", "neutral", "negative"].map((type) => {
+
+              const items = keywords[type] || [];
+
+              return (
+                <div key={type}>
+
+                  <p className="text-xs uppercase tracking-wide font-semibold text-gray-500 mb-2">
+                    {type} keywords
+                  </p>
+
+                  {items.length > 0 ? (
+
+                    <div className="flex flex-wrap gap-2">
+
+                      {items.map((item, index) => (
+
+                        <span
+                          key={`${type}-${item.word}-${index}`}
+                          className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${keywordColors[type]}`}
+                        >
+                          {item.word}
+                          <span className="opacity-60 ml-1">
+                            {Number(item.score).toFixed(2)}
+                          </span>
+                        </span>
+
+                      ))}
+
+                    </div>
+
+                  ) : (
+                    <p className="text-xs text-gray-400">
+                      No {type} keywords identified.
+                    </p>
+                  )}
+
+                </div>
+              );
+
+            })}
+
+          </div>
+
+        </div>
+
+        {/* STRENGTHS AND SUGGESTIONS */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+          <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-5">
+
+            <div className="flex items-center gap-2 mb-4">
+
+              <span className="text-xl">💪</span>
+
+              <h4 className="font-bold text-emerald-800">
+                Event Strengths
+              </h4>
+
+            </div>
+
+            {insights.strengths?.length > 0 ? (
+
+              <ul className="space-y-3">
+
+                {insights.strengths.map((item, index) => (
+
+                  <li
+                    key={index}
+                    className="flex gap-2 text-sm text-gray-700 leading-relaxed"
+                  >
+                    <span className="text-emerald-600 font-bold">✓</span>
+                    <span>{item}</span>
+                  </li>
+
+                ))}
+
+              </ul>
+
+            ) : (
+              <p className="text-sm text-gray-500">
+                No strengths identified.
+              </p>
+            )}
+
+          </div>
+
+          <div className="rounded-xl border border-amber-100 bg-amber-50/60 p-5">
+
+            <div className="flex items-center gap-2 mb-4">
+
+              <span className="text-xl">💡</span>
+
+              <h4 className="font-bold text-amber-800">
+                Suggestions for Improvement
+              </h4>
+
+            </div>
+
+            {insights.suggestions?.length > 0 ? (
+
+              <ul className="space-y-3">
+
+                {insights.suggestions.map((item, index) => (
+
+                  <li
+                    key={index}
+                    className="flex gap-2 text-sm text-gray-700 leading-relaxed"
+                  >
+                    <span className="text-amber-600 font-bold">→</span>
+                    <span>{item}</span>
+                  </li>
+
+                ))}
+
+              </ul>
+
+            ) : (
+              <p className="text-sm text-gray-500">
+                No improvement suggestions available.
+              </p>
+            )}
+
+          </div>
+
+        </div>
+
+        {/* INDIVIDUAL REVIEW ANALYSIS */}
+        <div className="border border-gray-100 rounded-xl overflow-hidden">
+
+          <div className="p-5 border-b border-gray-100">
+
+            <h4 className="font-bold text-gray-800">
+              Individual Review Analysis
+            </h4>
+
+            <p className="text-sm text-gray-400 mt-1">
+              Sentiment detected for each analyzed student review
+            </p>
+
+          </div>
+
+          {analysis.per_comment?.length > 0 ? (
+
+            <div className="divide-y divide-gray-100">
+
+              {analysis.per_comment.map((review, index) => {
+
+                const label = String(review.label || "neutral").toLowerCase();
+
+                const sentimentStyle = {
+                  positive: "bg-emerald-50 text-emerald-700",
+                  neutral: "bg-amber-50 text-amber-700",
+                  negative: "bg-rose-50 text-rose-700",
+                };
+
+                const rating = Number(review.rating || 0);
+                const confidence = Number(review.score || 0);
+
+                return (
+                  <div
+                    key={index}
+                    className="p-5 hover:bg-slate-50/70 transition-colors"
+                  >
+
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+
+                      <div className="flex-1 min-w-0">
+
+                        <p className="text-sm text-gray-700 leading-relaxed break-words">
+                          "{review.comment}"
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-3 mt-3">
+
+                          <span className="text-xs text-amber-600 font-semibold">
+                            ★ {rating}/5
+                          </span>
+
+                          <span className="text-xs text-gray-400">
+                            Confidence: {(confidence * 100).toFixed(2)}%
+                          </span>
+
+                        </div>
+
+                      </div>
+
+                      <span
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold capitalize w-fit ${
+                          sentimentStyle[label] || sentimentStyle.neutral
+                        }`}
+                      >
+                        {label}
+                      </span>
+
+                    </div>
+
+                  </div>
+                );
+
+              })}
+
+            </div>
+
+          ) : (
+            <div className="p-6 text-center text-sm text-gray-400">
+              No individual review results available.
+            </div>
+          )}
+
+        </div>
+
+        {/* REPORT FOOTNOTE */}
+        <div className="bg-indigo-50 border border-indigo-100 rounded-lg p-4">
+
+          <p className="text-xs text-indigo-700 leading-relaxed">
+            <strong>AI-generated insights:</strong> Results are based on
+            the reviews analyzed for this event. Sentiment predictions
+            and recommendations are automated and should be interpreted
+            alongside the actual student feedback.
+            {sentimentResult.totalReviews > sentimentResult.analyzedReviews &&
+              ` Only the ${sentimentResult.analyzedReviews} most recent reviews were analyzed out of ${sentimentResult.totalReviews} total reviews.`}
+          </p>
+
+        </div>
+
+      </div>
+    );
+
+  })()}
+
+</div>
 
         {/* PARTICIPANTS AND ATTENDEES */}
         <div className="bg-white rounded-lg shadow overflow-hidden mb-6">
