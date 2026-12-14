@@ -38,24 +38,24 @@ const ClubDashboard = () => {
   return (
     <div className="min-h-screen max-h-screen flex flex-col overflow-hidden bg-slate-50">
       {/* Scrollable Content Wrapper */}
-      <div className="flex-1 overflow-y-auto scrollbar-hide p-6">
+      <div className="flex-1 overflow-y-auto scrollbar-hide p-4 md:p-6">
         <h2 className="text-3xl md:text-4xl font-bold mb-6 bg-gradient-to-r from-indigo-500 via-purple-400 to-purple-600 bg-clip-text text-transparent">
           Club Dashboard
         </h2>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="bg-white shadow rounded-lg p-5 text-center">
-            <h3 className="text-lg font-semibold text-gray-600">Total Events</h3>
-            <p className="text-3xl font-bold text-indigo-600">{totalEvents}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 mb-8">
+          <div className="bg-white shadow rounded-lg p-3 md:p-5 text-center">
+            <h3 className="text-md md:text-lg font-semibold text-gray-600">Total Events</h3>
+            <p className="text-2xl md:text-3xl font-bold text-indigo-600">{totalEvents}</p>
           </div>
-          <div className="bg-white shadow rounded-lg p-5 text-center">
-            <h3 className="text-lg font-semibold text-gray-600">Total Registrations</h3>
-            <p className="text-3xl font-bold text-purple-600">{totalRegistrations}</p>
+          <div className="bg-white shadow rounded-lg p-3 md:p-5 text-center">
+            <h3 className="text-md md:text-lg font-semibold text-gray-600">Total Registrations</h3>
+            <p className="text-2xl md:text-3xl font-bold text-purple-600">{totalRegistrations}</p>
           </div>
-          <div className="bg-white shadow rounded-lg p-5 text-center">
-            <h3 className="text-lg font-semibold text-gray-600">Average Fill Rate</h3>
-            <p className="text-3xl font-bold text-indigo-600">{avgFillRates}%</p>
+          <div className="bg-white shadow rounded-lg p-3 md:p-5 text-center">
+            <h3 className="text-md md:text-lg font-semibold text-gray-600">Average Fill Rate</h3>
+            <p className="text-2xl md:text-3xl font-bold text-indigo-600">{avgFillRates}%</p>
           </div>
         </div>
 

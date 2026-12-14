@@ -1,3 +1,4 @@
+
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 import {
@@ -32,6 +33,16 @@ const ClubProfileStudent = () => {
 
   const [posts, setPosts] = useState([]);
   const [postsLoading, setPostsLoading] = useState(false);
+
+  // Track expanded captions independently for each post
+  const [expandedPosts, setExpandedPosts] = useState({});
+
+  const toggleCaption = (postId) => {
+    setExpandedPosts((prev) => ({
+      ...prev,
+      [postId]: !prev[postId],
+    }));
+  };
 
   // Tabs
   const TABS = [
@@ -150,7 +161,7 @@ const ClubProfileStudent = () => {
 
   return (
     <div className="min-h-screen max-h-screen flex flex-col overflow-hidden bg-slate-50">
-      <div className="flex-1 p-6 bg-slate-50 overflow-y-auto scrollbar-hide">
+      <div className="flex-1 p-2 sm:p-4 md:p-6 bg-slate-50 overflow-y-auto scrollbar-hide">
 
         {/* HERO SECTION */}
         <div className="relative w-full h-60 bg-gray-200 rounded-xl">
@@ -183,12 +194,12 @@ const ClubProfileStudent = () => {
         </div>
 
         {/* WHITE CARD */}
-        <div className="mt-20 bg-white p-6 rounded-xl shadow space-y-6">
+        <div className="mt-20 bg-white p-6 rounded-xl shadow space-y-2 sm:space-y-4 md:space-y-6">
 
           {/* Club Name */}
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h1 className="text-3xl font-extrabold text-gray-800">
+              <h1 className="text-2xl md:text-3xl font-extrabold text-gray-800">
                 {club.clubName}
               </h1>
 
@@ -201,7 +212,7 @@ const ClubProfileStudent = () => {
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+          <div className="flex gap-2 md:gap-3 overflow-x-auto pb-1 md:pb-2 scrollbar-hide">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -210,7 +221,7 @@ const ClubProfileStudent = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl transition whitespace-nowrap
+                  className={`flex items-center gap-2 px-2 md:px-4 py-2 rounded-xl transition whitespace-nowrap
                     ${
                       active
                         ? "bg-indigo-50 text-indigo-700"
@@ -578,6 +589,7 @@ const ClubProfileStudent = () => {
           {activeTab === "posts" && (
             <div className="space-y-5">
 
+              {/* Posts Header */}
               <div>
                 <h3 className="text-xl font-semibold text-gray-800">
                   Club Posts
@@ -593,51 +605,84 @@ const ClubProfileStudent = () => {
                     <Loading />
                   </div>
                 ) : posts.length === 0 ? (
-                  <div className="bg-white rounded-xl border p-8 text-center text-gray-500">
+                  <div className="bg-white rounded-xl border border-amber-50 p-8 text-center text-gray-500">
                     No posts yet
                   </div>
                 ) : (
-                  posts.map((post) => (
-                    <div
-                      key={post._id}
-                      className="bg-white rounded-xl shadow-sm border p-5"
-                    >
-                      <div className="flex justify-between items-start">
-                        <div className="flex gap-3">
-                          {club.logo ? (
-                            <img
-                              src={club.logo}
-                              alt={club.clubName}
-                              className="w-12 h-12 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold">
-                              {club.clubName?.charAt(0)}
-                            </div>
-                          )}
+                  posts.map((post) => {
+                    const words = post.caption?.trim().split(/\s+/) || [];
+                    const isLongCaption = words.length > 40;
+                    const isExpanded = !!expandedPosts[post._id];
 
-                          <div>
-                            <h3 className="font-semibold">
-                              {club.clubName}
-                            </h3>
-                            <p className="text-sm text-gray-500">
-                              {new Date(post.createdAt).toLocaleDateString()}
-                            </p>
+                    const captionPreview = isExpanded
+                      ? post.caption
+                      : words.slice(0, 40).join(" ");
+
+                    return (
+                      <div
+                        key={post._id}
+                        className="bg-white rounded-xl shadow-sm border-amber-50 p-2 sm:p-4 md:p-5"
+                      >
+                        {/* Post Header */}
+                        <div className="flex justify-between items-start">
+                          <div className="flex gap-3 min-w-0">
+                            {club.logo ? (
+                              <img
+                                src={club.logo}
+                                alt={club.clubName}
+                                className="w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold shrink-0">
+                                {club.clubName?.charAt(0)}
+                              </div>
+                            )}
+
+                            <div className="min-w-0">
+                              <h3 className="font-semibold text-gray-800 text-sm sm:text-base">
+                                {club.clubName}
+                              </h3>
+                              <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+                                {new Date(post.createdAt).toLocaleDateString(
+                                  "en-IN",
+                                  {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  }
+                                )}
+                              </p>
+                            </div>
                           </div>
                         </div>
+
+                        {/* Caption */}
+                        {post.caption && (
+                          <div className="mt-3 sm:mt-4">
+                            <p className="whitespace-pre-wrap break-words text-sm sm:text-base text-gray-700 leading-relaxed">
+                              {captionPreview}
+                              {!isExpanded && isLongCaption && "..."}
+                            </p>
+
+                            {isLongCaption && (
+                              <button
+                                type="button"
+                                onClick={() => toggleCaption(post._id)}
+                                className="mt-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition"
+                              >
+                                {isExpanded ? "Read less" : "Read more"}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Post Images */}
+                        {post.images?.length > 0 && (
+                          <PostImagegrid images={post.images} />
+                        )}
                       </div>
-
-                      {post.caption && (
-                        <p className="mt-4 whitespace-pre-wrap text-gray-700">
-                          {post.caption}
-                        </p>
-                      )}
-
-                      {post.images?.length > 0 && (
-                        <PostImagegrid images={post.images} />
-                      )}
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>

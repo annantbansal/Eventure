@@ -377,10 +377,10 @@ useEffect(() => {
 
   return (
     <div className="min-h-screen max-h-screen flex flex-col overflow-hidden bg-slate-50">
-      <div className="flex-1 p-6 bg-slate-50 overflow-y-auto scrollbar-hide">
+      <div className="flex-1 p-1.5 sm:p-3 md:p-6 bg-slate-50 overflow-y-auto scrollbar-hide">
 
         {/* HERO SECTION */}
-        <div className="relative w-full h-60 bg-gray-200 rounded-xl">
+        <div className="relative w-full h-40 sm:h-50 md:h-60 bg-gray-200 rounded-xl">
           <div className="absolute inset-0 overflow-hidden rounded-xl">
             {club.heroImage ? (
               <img
@@ -408,16 +408,16 @@ useEffect(() => {
         </div>
 
         {/* WHITE CARD */}
-        <div className="mt-20 bg-white p-6 rounded-xl shadow space-y-6">
+        <div className="mt-20 bg-white p-6 rounded-xl shadow space-y-2.5 sm:space-y-4 md:space-y-6">
           <div className="flex items-center justify-between">
-            <h1 className="text-3xl font-extrabold text-gray-800">
+            <h1 className=" text-2xl md:text-3xl font-extrabold text-gray-800">
               {club.clubName}
             </h1>
 
             {role === "club" && (
               <button
                 onClick={openEditModal}
-                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg"
+                className="flex items-center gap-2 px-3 md:px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg"
               >
                 <Pencil className="w-4 h-4" /> Edit
               </button>
@@ -425,7 +425,7 @@ useEffect(() => {
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+          <div className="flex gap-1 md:gap-3 overflow-x-auto pb-1 md:pb-2 scrollbar-hide">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -434,7 +434,7 @@ useEffect(() => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl transition
+                  className={`flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl transition
                     ${active ? "bg-indigo-50 text-indigo-700" : "text-gray-500 hover:bg-gray-100"}
                   `}
                 >
@@ -829,13 +829,13 @@ useEffect(() => {
 
           {/* POSTS TAB */}
           {activeTab === "posts" && (
-            <div className="space-y-5">
+            <div className="space-y-3 md:space-y-5">
 
               <div
                 className={`bg-white border border-gray-200 shadow-sm overflow-hidden
                   ${createPostOpen
-                    ? "rounded-2xl py-4 px-5"
-                    : "rounded-full py-3 px-5"
+                    ? "rounded-2xl py-3 px-5"
+                    : "rounded-full py-2 px-3"
                   }`}
               >
                 {createPostOpen ? (
@@ -913,7 +913,7 @@ useEffect(() => {
                     onClick={() => setCreatePostOpen(true)}
                     className="flex items-center gap-3 cursor-text"
                   >
-                    {club.logo ? (
+                    {/* {club.logo ? (
                       <img
                         src={club.logo}
                         className="w-10 h-10 rounded-full object-cover"
@@ -922,7 +922,7 @@ useEffect(() => {
                       <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold">
                         {club.clubName?.charAt(0)}
                       </div>
-                    )}
+                    )} */}
 
                     <div className="flex-1 text-gray-500">
                       Share an update...
@@ -933,7 +933,7 @@ useEffect(() => {
                 )}
               </div>
 
-              <div className="space-y-5">
+              <div className="space-y-3 md:space-y-5">
                 {posts.length === 0 ? (
                   <div className="bg-white rounded-xl border p-8 text-center text-gray-500">
                     No posts yet
@@ -942,7 +942,7 @@ useEffect(() => {
                   posts.map((post) => (
                     <div
                       key={post._id}
-                      className="bg-white rounded-xl shadow-sm border p-5"
+                      className="bg-white rounded-xl shadow-sm border-amber-50 p-2 sm:p-4 md:p-5"
                     >
                       <div className="flex justify-between items-start">
                         <div className="flex gap-3">
