@@ -57,7 +57,7 @@ const Login = () => {
   };
 
   return (
-    <div className='min-h-screen max w-full h-screen flex flex-col md:flex-row overflow-x-hidden' style={{ height: '100dvh', minHeight: 0 }}>
+    <div className='min-h-screen flex flex-col md:flex-row overflow-x-hidden'>
 
       {/* background image - unchanged */}
       <img
@@ -67,22 +67,22 @@ const Login = () => {
       />
 
       {/* Left section */}
-      <div className='flex flex-1 flex-col items-start justify-between p-4 md:p-10 lg:pl-40'>
+      <div className='flex flex-1 flex-col items-start justify-between p-6 md:p-10 lg:pl-40'>
 
-        <img src={logo} className='h-8 md:h-12 object-contain' alt="" />
+        <img src={logo} className='h-12 object-contain' alt="" />
 
         <div className='w-full'>
           <Lottie
             animationData={animation}
             loop={true}
-            className='h-50 md:h-75'
+            className='h-75'
           />
 
-          <h1 className='hidden md:block text-3xl md:text-5xl md:pb-2 font-bold bg-gradient-to-r from-indigo-950 to-indigo-800 bg-clip-text text-transparent'>
+          <h1 className='text-3xl md:text-5xl md:pb-2 font-bold bg-gradient-to-r from-indigo-950 to-indigo-800 bg-clip-text text-transparent'>
             Your College, Your Community, Your Events
           </h1>
 
-          <p className='hidden md:block text-xl md:text-3xl text-indigo-900 max-w-72 md:max-w-md'>
+          <p className='text-xl md:text-3xl text-indigo-900 max-w-72 md:max-w-md'>
             Discover, join, and be part of the buzz
           </p>
         </div>
@@ -91,7 +91,7 @@ const Login = () => {
       </div>
 
       {/* Right section */}
-      <div className='flex-1 flex justify-center items-center p-2 sm:p-4 md:p-10'>
+      <div className='flex-1 flex justify-center items-center p-4 sm:p-6 md:p-10'>
 
         {/* Login / Signup box */}
         <div className='bg-white shadow-xl rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto'>
