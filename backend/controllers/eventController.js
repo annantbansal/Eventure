@@ -703,6 +703,12 @@ export const qrscanMarkAttendence=async(req,res)=>{
                 message:"event not found"
             })
         }
+        if(event.createdby.toString()!==req.user.id.toString()){
+            return res.status(403).json({
+                success:false,
+                message:"You are not authorised to mark attendence for this event!"
+            });
+        }
         if(new Date(event.date).getTime()>Date.now()){
             return res.status(403).json({
                 success:false,

@@ -251,7 +251,7 @@ export const initialsearch=async(req,res)=>{
 };
 export const fetchReadOnlyProfile=async(req,res)=>{
     try {
-        const student=await studentModel.findById(req.params.id);
+        const student=await studentModel.findById(req.params.id).select('-password');
         if(!student) return res.status(404).json({
             success:false,
             message:"User not found!"
